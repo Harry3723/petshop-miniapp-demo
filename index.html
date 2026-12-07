@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Pet_Shop 小程序演示</title>
+<style>
+/* 布局：宽屏左侧说明 + 右侧手机框（414×780，按可用高度等比缩小）；窄屏（<500px）应用铺满全屏，说明改成首次弹出的卡片。 */
+:root {
+  --bg: #f7eff1;
+  --panel: #fffbfc;
+  --ink: #242b43;
+  --muted: #6e6470;
+  --brand: #eedbdd;
+  --on-brand: #242b43;
+  --accent: #a3519f;
+  --on-accent: #ffffff;
+  --line: #e7d3d6;
+  --bezel: #1f1a1c;
+  --scrim: rgba(36, 27, 33, 0.42);
+  --shadow: 0 24px 60px rgba(120, 72, 86, 0.22), 0 4px 14px rgba(120, 72, 86, 0.14);
+  --font: "PingFang SC", -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1b1618; --panel: #262023; --ink: #f4eaec; --muted: #bfaeb4; --brand: #eedbdd; --on-brand: #242b43;
+    --accent: #e3a6e0; --on-accent: #2a1729; --line: #3a3034; --bezel: #0e0b0c; --scrim: rgba(0, 0, 0, 0.55);
+    --shadow: 0 24px 60px rgba(0, 0, 0, 0.5), 0 4px 14px rgba(0, 0, 0, 0.35);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1b1618; --panel: #262023; --ink: #f4eaec; --muted: #bfaeb4; --brand: #eedbdd; --on-brand: #242b43;
+  --accent: #e3a6e0; --on-accent: #2a1729; --line: #3a3034; --bezel: #0e0b0c; --scrim: rgba(0, 0, 0, 0.55);
+  --shadow: 0 24px 60px rgba(0, 0, 0, 0.5), 0 4px 14px rgba(0, 0, 0, 0.35);
+  color-scheme: dark;
+}
+html { height: 100%; box-sizing: border-box; }
+[hidden] { display: none !important; }
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  height: 100%; margin: 0; overflow: hidden;
+  background: var(--bg); color: var(--ink);
+  font: 14px/1.65 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+.stage {
+  height: 100%;
+  display: flex; align-items: center; justify-content: center; gap: 56px;
+  padding-block: 20px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.info { width: 340px; flex: none; min-width: 0; max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+.eyebrow { margin: 0; font-size: 12px; letter-spacing: 0.08em; color: var(--muted); }
+.eyebrow b { display: inline-block; padding: 1px 8px; margin-right: 6px; border-radius: 999px; background: var(--brand); color: var(--on-brand); font-weight: 600; letter-spacing: 0.04em; }
+h1 { margin: 0; font-size: 24px; line-height: 1.3; font-weight: 600; text-wrap: balance; }
+.lead { margin: 0; color: var(--muted); font-size: 14.5px; }
+.notes { margin: 0; padding: 14px 16px; list-style: none; display: grid; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.notes li { position: relative; padding-left: 16px; }
+.notes li::before { content: ""; position: absolute; left: 0; top: 0.68em; width: 7px; height: 7px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 1px var(--line); }
+.notes b { font-weight: 600; }
+.storage { margin: 0; font-size: 12.5px; color: var(--muted); }
+.storage[data-mode="memory"] { color: var(--accent); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+button {
+  font: inherit; font-size: 14px; line-height: 1; cursor: pointer;
+  border-radius: 999px; padding: 10px 18px; border: 1px solid transparent;
+}
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn-brand { background: var(--brand); color: var(--on-brand); border-color: var(--line); font-weight: 600; }
+.btn-accent { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.btn-plain { background: transparent; color: var(--ink); border-color: var(--line); }
+.confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
+.confirm p { margin: 0; flex: 1 1 100%; font-size: 13px; }
+.done { margin: 0; font-size: 12.5px; color: var(--accent); }
+.foot { margin: 0; font-size: 12px; color: var(--muted); }
+.only-phone, .phone-only { display: none; }
+
+.slot { flex: none; min-width: 0; height: 100%; display: flex; align-items: center; justify-content: center; }
+.sizer { position: relative; flex: none; width: calc(438px * var(--s, 1)); height: calc(804px * var(--s, 1)); }
+.frame {
+  position: absolute; left: 0; top: 0; width: 438px; height: 804px;
+  transform: scale(var(--s, 1)); transform-origin: 0 0;
+  padding: 12px; border-radius: 46px; background: var(--bezel); box-shadow: var(--shadow);
+}
+.screen { position: relative; width: 414px; height: 780px; border-radius: 34px; overflow: hidden; background: #fffbfc; }
+.stuck { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 32px; background: var(--panel); color: var(--ink); text-align: center; font-size: 15px; }
+.stuck p { margin: 0; }
+.stuck .hint { color: var(--muted); font-size: 13px; }
+.screen iframe { display: block; width: 100%; height: 100%; border: 0; }
+.edge-tab { display: none; }
+
+/* 中等宽度：说明在上、手机框在下 */
+@media (min-width: 500px) and (max-width: 899.98px) {
+  .stage { flex-direction: column; justify-content: flex-start; gap: 14px; }
+  .info { width: min(100%, 640px); max-height: 50%; flex: none; gap: 10px; }
+  h1 { font-size: 20px; }
+  .lead, .foot { display: none; }
+  .notes { padding: 10px 14px; gap: 4px; font-size: 13px; line-height: 1.55; }
+  .slot { flex: 1 1 0; width: 100%; height: auto; min-height: 0; }
+}
+
+/* 手机屏：应用铺满全屏，说明是首次打开时弹出的卡片 */
+@media (max-width: 499.98px) {
+  .stage { display: block; padding: 0; }
+  .slot { position: fixed; z-index: 1; top: env(safe-area-inset-top, 0px); bottom: env(safe-area-inset-bottom, 0px); left: env(safe-area-inset-left, 0px); right: env(safe-area-inset-right, 0px); height: auto; display: block; }
+  .sizer { width: 100%; height: 100%; }
+  .frame { position: static; width: 100%; height: 100%; transform: none; padding: 0; border-radius: 0; box-shadow: none; background: transparent; }
+  .screen { width: 100%; height: 100%; border-radius: 0; }
+  .info { display: none; }
+  .only-phone { display: inline-flex; }
+  .phone-only { display: inline; }
+  .wide-only { display: none; }
+  body.sheet-open::before { content: ""; position: fixed; inset: 0; z-index: 2; background: var(--scrim); }
+  body.sheet-open .info {
+    display: flex; position: fixed; z-index: 3; width: auto;
+    left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px));
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    max-height: calc(100% - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow: auto;
+    padding: 18px 18px 16px; border-radius: 18px; background: var(--bg); border: 1px solid var(--line); box-shadow: var(--shadow);
+    animation: rise 0.22s ease-out;
+  }
+  h1 { font-size: 20px; }
+  .notes { font-size: 13.5px; }
+  .foot { display: none; }
+  .edge-tab {
+    display: block; position: fixed; z-index: 2; left: env(safe-area-inset-left, 0px); top: 46%;
+    width: 22px; padding: 8px 0; border-radius: 0 10px 10px 0; border: 1px solid var(--line); border-left: 0;
+    background: var(--brand); color: var(--on-brand); font-size: 12px; line-height: 1.25; opacity: 0.88;
+    writing-mode: vertical-rl; letter-spacing: 0.15em;
+  }
+  body.sheet-open .edge-tab { display: none; }
+}
+@keyframes rise { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { body.sheet-open .info { animation: none; } }
+</style>
+</head>
+<body>
+
+<div class="stage" id="stage">
+  <section class="info" id="info" aria-labelledby="title">
+    <p class="eyebrow"><b>演示版</b>微信小程序 · 浏览器预览</p>
+    <h1 id="title">Pet_Shop 小程序复刻 · 演示版</h1>
+    <p class="lead"><span class="wide-only">右侧就是小程序本身，</span><span class="phone-only">点“开始体验”进入小程序，</span>可以直接点着用：逛商品、选规格、加购、下单、模拟支付、查看订单。</p>
+    <ul class="notes">
+      <li><b>数据只存在你自己的浏览器里</b>，不会上传，别人也看不到。</li>
+      <li><b>支付是模拟的</b>，不会扣钱；店名、头像、轮播和商品图片都是占位素材。</li>
+      <li><b>微信原生能力只给出等价提示</b>：客服、电话、分享、真实登录 / 支付在浏览器里只弹出说明，正式版要在微信里打开。</li>
+    </ul>
+    <p class="storage" id="storage" data-mode="unknown">如果浏览器不允许本地存储，演示数据在刷新页面后会丢失。</p>
+    <div class="actions">
+      <button type="button" class="btn-brand only-phone" id="start">开始体验</button>
+      <button type="button" class="btn-plain" id="reset">重置演示数据</button>
+    </div>
+    <div class="confirm" id="confirm" hidden>
+      <p>清空购物车、订单、地址、优惠券等演示数据，回到初始状态？</p>
+      <button type="button" class="btn-accent" id="confirm-yes">确定重置</button>
+      <button type="button" class="btn-plain" id="confirm-no">取消</button>
+    </div>
+    <p class="done" id="done" role="status" hidden>已恢复初始演示数据。</p>
+    <p class="foot">在手机上打开时，小程序会铺满整个屏幕。</p>
+  </section>
+
+  <div class="slot" id="slot">
+    <div class="sizer" id="sizer">
+      <div class="frame">
+        <div class="screen">
+          <iframe id="app" src="app.html" title="Pet_Shop 小程序" allow="clipboard-write *"></iframe>
+          <div class="stuck" id="stuck" role="status" hidden>
+            <p>小程序没能在这个浏览器里加载。</p>
+            <p class="hint">可以刷新页面重试；如果仍然空白，请换用 Chrome、Edge、Safari 或手机自带的浏览器打开这个链接。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<button type="button" class="edge-tab" id="edge" aria-controls="info">演示说明</button>
+
+<script>
+(function () {
+  'use strict'
+  var FRAME_W = 438, FRAME_H = 804
+  var phone = window.matchMedia('(max-width: 499.98px)')
+  var wide = window.matchMedia('(min-width: 900px)')
+  var stage = document.getElementById('stage')
+  var info = document.getElementById('info')
+  var slot = document.getElementById('slot')
+  var sizer = document.getElementById('sizer')
+  var app = document.getElementById('app')
+  var storage = document.getElementById('storage')
+  var confirmBox = document.getElementById('confirm')
+  var done = document.getElementById('done')
+  var resetButton = document.getElementById('reset')
+
+  // 手机框按可用空间等比缩小（只缩不放）。宽屏：可用宽度 = 舞台宽度 − 说明栏 − 间距；中等宽度：说明在上，用剩下的高度。
+  function px(v) { return parseFloat(v) || 0 }
+  function fit() {
+    if (phone.matches) { sizer.style.removeProperty('--s'); return }
+    var cs = getComputedStyle(stage)
+    var w = stage.clientWidth - px(cs.paddingLeft) - px(cs.paddingRight)
+    var h = stage.clientHeight - px(cs.paddingTop) - px(cs.paddingBottom)
+    if (wide.matches) w -= info.offsetWidth + px(cs.columnGap)
+    else h = slot.getBoundingClientRect().height
+    var s = Math.min(1, w / FRAME_W, h / FRAME_H)
+    if (s > 0) sizer.style.setProperty('--s', s.toFixed(4))
+  }
+  fit()
+  window.addEventListener('resize', fit)
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(slot)
+
+  // 手机屏：首次打开弹出说明卡片。
+  function openSheet() { document.body.classList.add('sheet-open') }
+  function closeSheet() { document.body.classList.remove('sheet-open') }
+  if (phone.matches) openSheet()
+  document.getElementById('start').addEventListener('click', closeSheet)
+  document.getElementById('edge').addEventListener('click', openSheet)
+
+  // 与应用页通信：应用页报告存储方式；重置时先让应用页清空自己的存储。
+  var STORAGE_TEXT = {
+    browser: '本机存储可用：刷新页面后演示数据还在，可随时重置。',
+    memory: '当前浏览器不允许本地存储：演示数据只在这次打开期间有效，刷新页面后会丢失。'
+  }
+  var afterReset = null
+  // 应用页一开始解析就会报告存储方式；10 秒内一条消息都没有，说明嵌入框没加载出来，给出提示而不是留一片空白。
+  var stuck = document.getElementById('stuck'), stuckTimer = 0
+  function watchLoad() { clearTimeout(stuckTimer); stuck.hidden = true; stuckTimer = setTimeout(function () { stuck.hidden = false }, 10000) }
+  watchLoad()
+  window.addEventListener('message', function (event) {
+    var d = event.data
+    if (!d || d.source !== 'petshop-demo-app' || event.source !== app.contentWindow) return
+    clearTimeout(stuckTimer); stuck.hidden = true
+    if (d.type === 'storage' && STORAGE_TEXT[d.mode]) { storage.textContent = STORAGE_TEXT[d.mode]; storage.setAttribute('data-mode', d.mode) }
+    if (d.type === 'reset-done' && afterReset) afterReset()
+  })
+  function hello() { try { app.contentWindow.postMessage({ source: 'petshop-demo-shell', type: 'hello' }, '*') } catch (e) {} }
+  app.addEventListener('load', hello)
+
+  function reloadApp() {
+    var fresh = document.createElement('iframe')
+    fresh.id = 'app'
+    fresh.title = app.title
+    fresh.setAttribute('allow', 'clipboard-write *') // 应用页可能是 opaque origin，默认的 'src' 允许列表对不上，所以用 *
+    app.replaceWith(fresh)
+    // 旧页面已销毁后再清一次本页同源存储（同源时与应用页共用；沙箱不同源时会抛错，忽略即可）。
+    try { window.localStorage.clear() } catch (e) {}
+    try { window.sessionStorage.clear() } catch (e) {}
+    app = fresh
+    app.addEventListener('load', hello)
+    watchLoad()
+    app.src = 'app.html'
+  }
+  function resetDemo() {
+    var finished = false
+    afterReset = function () {
+      if (finished) return
+      finished = true
+      afterReset = null
+      reloadApp()
+      confirmBox.hidden = true
+      resetButton.hidden = false
+      done.hidden = false
+      setTimeout(function () { done.hidden = true }, 3200)
+    }
+    try { app.contentWindow.postMessage({ source: 'petshop-demo-shell', type: 'reset' }, '*') } catch (e) {}
+    setTimeout(function () { if (afterReset) afterReset() }, 800)
+  }
+  resetButton.addEventListener('click', function () { done.hidden = true; confirmBox.hidden = false; resetButton.hidden = true; document.getElementById('confirm-yes').focus() })
+  document.getElementById('confirm-no').addEventListener('click', function () { confirmBox.hidden = true; resetButton.hidden = false; resetButton.focus() })
+  document.getElementById('confirm-yes').addEventListener('click', resetDemo)
+})()
+</script>
+</body>
+</html>

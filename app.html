@@ -1,0 +1,73 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><title>Pet_Shop</title><meta name="referrer" content="no-referrer"><script>
+/* 分享演示版：内联在 app.html 的 <head> 里，先于应用脚本运行（只用于分享构建，不在 app/ 源码里）。
+ * 1. 存储兜底：localStorage / sessionStorage 不存在、读取就抛错（沙箱没有 allow-same-origin、
+ *    浏览器禁用了站点数据）或写入抛错时，换成内存存储，整个流程照样能走通，只是刷新后数据丢失。
+ * 2. 和外层展示页（index.html）用 postMessage 通信：告诉外层当前用的是哪种存储；收到“重置”时清空。
+ * 3. 剪贴板权限不可用时避免浏览器的权限策略报错（见下）。 */
+(function () {
+  'use strict'
+  function memoryStorage() {
+    var data = Object.create(null)
+    var api = {
+      getItem: function (k) { k = String(k); return Object.prototype.hasOwnProperty.call(data, k) ? data[k] : null },
+      setItem: function (k, v) { data[String(k)] = String(v) },
+      removeItem: function (k) { delete data[String(k)] },
+      clear: function () { Object.keys(data).forEach(function (k) { delete data[k] }) },
+      key: function (i) { var keys = Object.keys(data); return i >= 0 && i < keys.length ? keys[i] : null }
+    }
+    Object.defineProperty(api, 'length', { get: function () { return Object.keys(data).length } })
+    return api
+  }
+  function usable(name) {
+    try {
+      var s = window[name]
+      if (!s) return false
+      var probe = '__petshop_probe__'
+      s.setItem(probe, '1')
+      s.removeItem(probe)
+      return true
+    } catch (e) { return false }
+  }
+  var mode = {}
+  ;['localStorage', 'sessionStorage'].forEach(function (name) {
+    if (usable(name)) { mode[name] = 'browser'; return }
+    var mem = memoryStorage()
+    try {
+      Object.defineProperty(window, name, { configurable: true, enumerable: true, get: function () { return mem } })
+      mode[name] = window[name] === mem ? 'memory' : 'unavailable'
+    } catch (e) { mode[name] = 'unavailable' }
+  })
+  window.__PETSHOP_STORAGE__ = mode.localStorage
+
+  // 3. 剪贴板：嵌入框没有 clipboard-write 权限时，Chrome 调用 writeText 会在控制台打印权限策略报错。
+  //    这种情况下让 writeText 直接失败：uni 会改用 execCommand('copy')，再失败时应用把内容以文字显示。
+  try {
+    var policy = document.featurePolicy || document.permissionsPolicy
+    var clip = navigator.clipboard
+    if (clip && policy && typeof policy.allowsFeature === 'function' && !policy.allowsFeature('clipboard-write')) {
+      Object.defineProperty(clip, 'writeText', {
+        configurable: true,
+        value: function () { return Promise.reject(new DOMException('clipboard-write is not allowed in this frame', 'NotAllowedError')) }
+      })
+    }
+  } catch (e) {}
+
+  function tell(message) {
+    message.source = 'petshop-demo-app'
+    try { if (window.parent && window.parent !== window) window.parent.postMessage(message, '*') } catch (e) {}
+  }
+  tell({ type: 'storage', mode: mode.localStorage })
+  window.addEventListener('message', function (event) {
+    var d = event.data
+    if (!d || d.source !== 'petshop-demo-shell' || event.source !== window.parent) return
+    if (d.type === 'hello') tell({ type: 'storage', mode: mode.localStorage })
+    if (d.type === 'reset') {
+      try { window.localStorage.clear() } catch (e) {}
+      try { window.sessionStorage.clear() } catch (e) {}
+      tell({ type: 'reset-done' })
+    }
+  })
+})()
+</script>  <script defer src="./assets/index-6sBoNZrs.js"></script>
+  <link rel="stylesheet" href="./assets/style-DuaOOBPk.css">
+</head><body><div id="app"></div></body></html>
